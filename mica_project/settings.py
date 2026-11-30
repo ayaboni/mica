@@ -14,56 +14,29 @@ import os
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
-
 from django.core.exceptions import ImproperlyConfigured
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 from dotenv import load_dotenv
-# override=False: a real environment variable set on the server always wins over a stray .env file.
 load_dotenv(BASE_DIR / '.env', override=False)
-
-GEMINI_API_KEY= os.getenv("GEMINI_API_KEY")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-
-VOSK_MODEL_PATH = Path(os.getenv(
-    "VOSK_MODEL_PATH",
-    str(BASE_DIR / "models" / "vosk-model-small-en-us-0.15"),
-))
-
-
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 def _env_bool(name, default=False):
     return os.getenv(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
 
-
 def _env_list(name):
     return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
 
-
-# SECURITY WARNING: don't run with debug turned on in production!
-# Off unless you turn it on. For local development put  DEBUG=true  in your .env file.
-# Leave it unset on the live server.
 DEBUG = _env_bool("DEBUG", False)
 
-# manage.py test (or pytest) uses plain http, so the https-only settings below stay off for it.
 RUNNING_TESTS = (len(sys.argv) > 1 and sys.argv[1] == "test") or "pytest" in sys.modules
 
-# True on the live server: every setting in the "production" blocks below applies.
 PRODUCTION = not DEBUG and not RUNNING_TESTS
 
-# SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv("SECRET_KEY")
 if PRODUCTION and not SECRET_KEY:
     raise ImproperlyConfigured("Set the SECRET_KEY environment variable. (Running on your own computer? Put DEBUG=true in your .env file.)")
 
-SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
-
-# Where the site is reachable. SITE_URL (e.g. https://mica.yourschool.edu) and the hostname
-# Render provides are added automatically; add anything else with ALLOWED_HOSTS=a.com,b.com
 _site_origins = []
 for _url in (os.getenv("SITE_URL", ""), os.getenv("RENDER_EXTERNAL_URL", "")):
     _parts = urlparse(_url.strip())
@@ -78,12 +51,13 @@ if DEBUG or RUNNING_TESTS:
 if PRODUCTION and not ALLOWED_HOSTS:
     raise ImproperlyConfigured("Set ALLOWED_HOSTS (e.g. mica.yourschool.edu) or SITE_URL. (Running on your own computer? Put DEBUG=true in your .env file.)")
 
-# Origins allowed to submit forms over https (Django checks the Origin header against these).
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", str(512 * 1024)))
+
 CSRF_TRUSTED_ORIGINS = _env_list("CSRF_TRUSTED_ORIGINS") + [o for o in _site_origins if o.startswith("https://")]
+CSRF_FAILURE_VIEW = 'core.views.csrf_failure'
 
 
-# Application definition
-
+# --- Application definition
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -115,11 +89,8 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-
 if PRODUCTION:
-    # Serves the collected static files (needs: pip install whitenoise; run collectstatic).
     MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
-
 
 ROOT_URLCONF = 'mica_project.urls'
 
@@ -142,10 +113,7 @@ TEMPLATES = [
 WSGI_APPLICATION = 'mica_project.wsgi.application'
 
 
-# Database
-# https://docs.djangoproject.com/en/6.1/ref/settings/#databases
-
-
+# --- Database
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -156,19 +124,31 @@ DATABASES = {
         'PORT': os.getenv('DB_PORT', '5432'),
         'OPTIONS': {'sslmode': 'require', 'keepalives': 1, 'keepalives_idle': 30,
                    'keepalives_interval': 10, 'keepalives_count': 5},
-        # Keep each thread's database connection open between requests instead of opening a fresh
-        # SSL connection for every request (the dashboards poll often). CONN_HEALTH_CHECKS drops a
-        # dead connection (e.g. after a database restart) instead of failing the next request.
-        # Each gunicorn thread holds one connection, so workers x threads must stay under the
-        # database plan's connection limit. Set DB_CONN_MAX_AGE=0 to turn this off.
         'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
         'CONN_HEALTH_CHECKS': True,
     }
 }
 
-# Password validation
-# https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 
+# --- Shared cache for rate limits
+if os.getenv("REDIS_URL"):
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": os.getenv("REDIS_URL"),
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "django_cache",
+            "OPTIONS": {"MAX_ENTRIES": 100000, "CULL_FREQUENCY": 10},
+        }
+    }
+
+
+# --- Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
@@ -186,23 +166,16 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# Internationalization
-# https://docs.djangoproject.com/en/6.1/topics/i18n/
-
+# --- Internationalization
 LANGUAGE_CODE = 'en-us'
-
 TIME_ZONE = 'Asia/Manila'
-
 USE_I18N = True
-
 USE_TZ = True
 
 
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/6.1/howto/static-files/
-
+# --- Static files
 STATIC_URL = 'static/'
-STATIC_ROOT = BASE_DIR / 'staticfiles'      # python manage.py collectstatic puts everything here
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
@@ -211,30 +184,19 @@ STORAGES = {
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
 if PRODUCTION:
-    # Compressed, but no hashed file names, so a template pointing at a missing file can't crash a page.
     STORAGES["staticfiles"] = {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"}
 if CLOUDINARY_ON:
     STORAGES["default"] = {"BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage"}
 
 
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-
-# Three ways to send mail (checked in this order):
-#   1. An HTTPS email service (works on Render's free tier, which blocks SMTP ports):
-#        EMAIL_PROVIDER=resend|brevo|sendgrid   and   EMAIL_API_KEY=<the provider's API key>
-#   2. SMTP (needs a paid Render instance, or your own server):
-#        EMAIL_HOST, EMAIL_PORT, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD, EMAIL_USE_TLS
-#   3. Neither: e-mails (including sign-in codes) are printed to the console. Fine for development.
-# Always set DEFAULT_FROM_EMAIL (an address on a domain/sender you verified with the provider) and
-# SITE_URL (e.g. https://mica.yourschool.edu) so reset links and the logo use the public address.
+# --- Email
 EMAIL_PROVIDER = os.getenv("EMAIL_PROVIDER", "").strip().lower()
 if EMAIL_PROVIDER in ("resend", "brevo", "sendgrid"):
     INSTALLED_APPS.append("anymail")
     EMAIL_BACKEND = f"anymail.backends.{EMAIL_PROVIDER}.EmailBackend"
     ANYMAIL = {
         f"{EMAIL_PROVIDER.upper()}_API_KEY": os.getenv("EMAIL_API_KEY", ""),
-        "REQUESTS_TIMEOUT": (5, 10),     # connect, read: a slow provider must not hold a worker
+        "REQUESTS_TIMEOUT": (5, 10),
     }
 elif EMAIL_PROVIDER:
     raise ImproperlyConfigured("EMAIL_PROVIDER must be resend, brevo or sendgrid (or leave it empty).")
@@ -249,8 +211,6 @@ elif os.getenv("EMAIL_HOST"):
 else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
-# On the live server a missing mail setup would silently print sign-in codes to the log and nobody
-# could sign in, so refuse to start instead.
 if PRODUCTION and EMAIL_BACKEND.endswith("console.EmailBackend"):
     raise ImproperlyConfigured("Set EMAIL_PROVIDER and EMAIL_API_KEY (or EMAIL_HOST) so sign-in codes can be e-mailed. (Running on your own computer? Put DEBUG=true in your .env file.)")
 
@@ -259,113 +219,64 @@ SITE_URL = os.getenv("SITE_URL", "")
 
 CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", "mica.thesis2026@gmail.com")
 
-# E-mailed sign-in code (6 characters)
-LOGIN_CODE_TTL_MINUTES = 10      # how long a code stays valid
-TRUSTED_BROWSER_DAYS = 14        # "Remember me" skips the e-mail this long
 
-# Forgot password: Firebase sends the reset e-mail (see core/firebase_reset.py).
-# This is the same public web API key that login.html already uses for Google sign-in.
+# --- E-mailed sign-in code (6 characters)
+LOGIN_CODE_TTL_MINUTES = 10
+TRUSTED_BROWSER_DAYS = 14
+
 FIREBASE_WEB_API_KEY = os.getenv("FIREBASE_WEB_API_KEY", "AIzaSyBeIwso61DB-HLR_rcRIe9An7Ov3e-6mG4")
 FIREBASE_WEB_CONFIG = {
     "apiKey": FIREBASE_WEB_API_KEY,
     "authDomain": os.getenv("FIREBASE_AUTH_DOMAIN", "mica-backend.firebaseapp.com"),
     "projectId": os.getenv("FIREBASE_PROJECT_ID", "mica-backend"),
 }
-# Who e-mails the reset link?
-#   "firebase": Firebase sends it. Needs the Password reset template's action URL (Firebase
-#               console) set to https://YOUR-SITE/password-reset/firebase/
-#   "mica":     Firebase only creates the one-time code; MICA e-mails the link using the same
-#               e-mail settings as the sign-in codes. Use this if the console won't let you
-#               change the action URL.
+
+
+# --- Firebase Admin credentials
+FIREBASE_CREDENTIALS_JSON = os.getenv("FIREBASE_CREDENTIALS_JSON", "")
+
 PASSWORD_RESET_EMAIL_VIA = os.getenv("PASSWORD_RESET_EMAIL_VIA", "mica").strip().lower()
-# Self-service reset is off for the system admin (superuser) account. Flip to True to allow it.
 PASSWORD_RESET_FOR_ADMINS = False
 
-CSRF_FAILURE_VIEW = 'core.views.csrf_failure'
 
+# --- Chatbot daily message caps
+MICA_DAILY_LIMIT = int(os.getenv("MICA_DAILY_LIMIT", "100"))
+MICA_DAILY_LIMIT_UNVERIFIED = int(os.getenv("MICA_DAILY_LIMIT_UNVERIFIED", "15"))
+MICA_DAILY_LIMIT_UNVERIFIED_TOTAL = int(os.getenv("MICA_DAILY_LIMIT_UNVERIFIED_TOTAL", "300"))
 
-# Mica (the AI companion) daily message caps, counted per calendar day in TIME_ZONE.
-# Unverified accounts (registered with a shared term code, not yet approved by staff) get a small
-# personal allowance plus one shared pool for ALL unverified accounts together, so a leaked code
-# can't be used to burn the AI quota by registering many accounts. Crisis/safety replies never
-# count against, or get blocked by, these caps.
-MICA_DAILY_LIMIT = int(os.getenv("MICA_DAILY_LIMIT", "100"))                              # verified students
-MICA_DAILY_LIMIT_UNVERIFIED = int(os.getenv("MICA_DAILY_LIMIT_UNVERIFIED", "15"))         # each unverified student
-MICA_DAILY_LIMIT_UNVERIFIED_TOTAL = int(os.getenv("MICA_DAILY_LIMIT_UNVERIFIED_TOTAL", "300"))  # all of them together
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
-# Largest request body Django will read into memory (JSON and form text, not file uploads).
-# Chat and guidance messages are capped at 2,000 characters in views.py; this is the backstop for
-# everything else. Django's default is 2.5 MB.
-DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", str(512 * 1024)))
+VOSK_MODEL_PATH = Path(os.getenv(
+    "VOSK_MODEL_PATH",
+    str(BASE_DIR / "models" / "vosk-model-small-en-us-0.15"),
+))
 
-# --- Sign-in hardening (finding 7) -------------------------------------------------------------
-# System Admin (superuser) accounts must pass a second factor: an authenticator-app code (or a
-# recovery code), see core/twofactor.py. The first sign-in has no authenticator yet, so it uses an
-# e-mailed code and then walks the admin through setting one up. Only the automated tests turn
-# this off, so the many existing tests that log an admin in directly keep working; the tests in
-# core/test_admin_two_factor.py switch it back on.
+# --- Sign-in hardening
 ADMIN_TWO_FACTOR_REQUIRED = not RUNNING_TESTS
-# Name shown in the authenticator app next to the account.
 TOTP_ISSUER = os.getenv("TOTP_ISSUER", "MICA")
-# The authenticator secrets are encrypted with a key made from SECRET_KEY. To be able to change
-# SECRET_KEY later without losing them, set TOTP_ENCRYPTION_KEY once (any long random string) and
-# keep it fixed.
 TOTP_ENCRYPTION_KEY = os.getenv("TOTP_ENCRYPTION_KEY", "")
 
-# Failed sign-ins are also counted per network address (many usernames from one IP), on top of the
-# per-username lock. Generous on purpose: a whole campus can share one address, so a handful of
-# typos must never lock everyone out.
 LOGIN_IP_MAX_FAILURES = int(os.getenv("LOGIN_IP_MAX_FAILURES", "40"))
 LOGIN_IP_LOCKOUT_SECONDS = int(os.getenv("LOGIN_IP_LOCKOUT_SECONDS", "300"))
 
-# Content-Security-Policy: report-only until you set CSP_ENFORCE=true (see core/middleware.py)
 CSP_ENFORCE = os.getenv("CSP_ENFORCE", "false").lower() == "true"
 
-# --- Client IP behind a proxy (see core/net.py) ---------------------------------------------
-# Leave TRUST_PROXY_IP off for local development. On the live server set TRUST_PROXY_IP=true and
-# TRUSTED_PROXY_COUNT to the number of proxies in front of the app, then check the IP shown in
-# the audit log is yours. If Cloudflare is in front you can set CLIENT_IP_HEADER=CF-Connecting-IP.
+
+# --- Client IP behind a proxy (see core/net.py)
 TRUST_PROXY_IP = os.getenv("TRUST_PROXY_IP", "false").lower() == "true"
 TRUSTED_PROXY_COUNT = int(os.getenv("TRUSTED_PROXY_COUNT", "1"))
 CLIENT_IP_HEADER = os.getenv("CLIENT_IP_HEADER", "")
 
-# --- Shared cache for rate limits -------------------------------------------------------------
-# The default cache lives in each worker's memory, so lockout counters were per-process and reset
-# on every restart. Use Redis if REDIS_URL is set, otherwise the database (run
-# `python manage.py createcachetable` once per database).
-if os.getenv("REDIS_URL"):
-    CACHES = {
-        "default": {
-            "BACKEND": "django.core.cache.backends.redis.RedisCache",
-            "LOCATION": os.getenv("REDIS_URL"),
-        }
-    }
-else:
-    CACHES = {
-        "default": {
-            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
-            "LOCATION": "django_cache",
-            # The default of 300 entries would start evicting lockout counters under load.
-            "OPTIONS": {"MAX_ENTRIES": 100000, "CULL_FREQUENCY": 10},
-        }
-    }
 
-# --- HTTPS and cookies (live server only) ----------------------------------------------------
-# Referrer-Policy: other sites (Google/Firebase) only see this site's origin, never the page path
-# or query string, but an HTTP-referrer-restricted Firebase key keeps working.
+# --- HTTPS and cookies (live server only)
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
 
 if PRODUCTION:
-    # The host (Render) ends https and tells Django so with this header.
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", True)
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    # HSTS tells browsers to refuse plain http for this long. It starts at one hour so a mistake
-    # can be undone; once everything works raise SECURE_HSTS_SECONDS to 31536000 (one year).
     SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "3600"))
-# --- Firebase Admin credentials ----------------------------------------------------------------
-# On the live server paste the whole service-account JSON into the FIREBASE_CREDENTIALS_JSON
-# environment variable instead of uploading the file. Locally the file next to manage.py still works.
-FIREBASE_CREDENTIALS_JSON = os.getenv("FIREBASE_CREDENTIALS_JSON", "")
