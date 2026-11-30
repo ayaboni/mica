@@ -252,6 +252,7 @@ VOSK_MODEL_PATH = Path(os.getenv(
     str(BASE_DIR / "models" / "vosk-model-small-en-us-0.15"),
 ))
 
+
 # --- Sign-in hardening
 ADMIN_TWO_FACTOR_REQUIRED = not RUNNING_TESTS
 TOTP_ISSUER = os.getenv("TOTP_ISSUER", "MICA")
