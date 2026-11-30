@@ -1,9 +1,9 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
-from .models import StaffProfile, AccessLog, StudentStatusLog, StaffSubclass
-from .models import UserProfile, MoodEntry, ChatConversation, ChatMessage, StaffProfile, GuidanceThread, GuidanceMessage, AccessLog
-from .models import Activity, Semester
+from .models import (StaffProfile, AccessLog, StudentStatusLog, StaffSubclass, UserProfile,
+                     MoodEntry, ChatConversation, ChatMessage, StaffProfile, GuidanceThread,
+                     GuidanceMessage, AccessLog, Activity, Semester)
 
 admin.site.register(UserProfile)
 admin.site.register(ChatConversation)
@@ -38,6 +38,7 @@ class StaffProfileInline(admin.StackedInline):
 
 admin.site.unregister(User)
 
+
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
     inlines = [StaffProfileInline]
@@ -53,7 +54,6 @@ class UserAdmin(BaseUserAdmin):
         return super().get_queryset(request).select_related('staff_profile')
 
     def get_inline_instances(self, request, obj=None):
-        # role box only shows for existing staff accounts (not students, not superusers)
         if obj is None or not obj.is_staff or obj.is_superuser:
             return []
         return super().get_inline_instances(request, obj)
@@ -90,7 +90,7 @@ class AccessLogAdmin(LockedLogAdmin):
 @admin.register(StudentStatusLog)
 class StudentStatusLogAdmin(LockedLogAdmin):
         list_display = ('created_at', 'student_name', 'changed_by', 'old_status', 'new_status', 'reason',
-                    'exit_interview_done', 'evaluation_done')
+                        'exit_interview_done', 'evaluation_done')
 
 
 admin.site.register(Activity)
