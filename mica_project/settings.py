@@ -57,7 +57,7 @@ CSRF_TRUSTED_ORIGINS = _env_list("CSRF_TRUSTED_ORIGINS") + [o for o in _site_ori
 CSRF_FAILURE_VIEW = 'core.views.csrf_failure'
 
 
-# --- Application definition
+# --- Application definition ---
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -113,7 +113,7 @@ TEMPLATES = [
 WSGI_APPLICATION = 'mica_project.wsgi.application'
 
 
-# --- Database
+# --- Database ---
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -130,7 +130,7 @@ DATABASES = {
 }
 
 
-# --- Shared cache for rate limits
+# --- Shared cache for rate limits ---
 if os.getenv("REDIS_URL"):
     CACHES = {
         "default": {
@@ -148,7 +148,7 @@ else:
     }
 
 
-# --- Password validation
+# --- Password validation ---
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
@@ -166,14 +166,14 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# --- Internationalization
+# --- Internationalization ---
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'Asia/Manila'
 USE_I18N = True
 USE_TZ = True
 
 
-# --- Static files
+# --- Static files ---
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = 'media/'
@@ -189,7 +189,7 @@ if CLOUDINARY_ON:
     STORAGES["default"] = {"BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage"}
 
 
-# --- Email
+# --- Email ---
 EMAIL_PROVIDER = os.getenv("EMAIL_PROVIDER", "").strip().lower()
 if EMAIL_PROVIDER in ("resend", "brevo", "sendgrid"):
     INSTALLED_APPS.append("anymail")
@@ -220,7 +220,7 @@ SITE_URL = os.getenv("SITE_URL", "")
 CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", "mica.thesis2026@gmail.com")
 
 
-# --- E-mailed sign-in code (6 characters)
+# --- E-mailed sign-in code (6 characters) ---
 LOGIN_CODE_TTL_MINUTES = 10
 TRUSTED_BROWSER_DAYS = 14
 
@@ -232,14 +232,14 @@ FIREBASE_WEB_CONFIG = {
 }
 
 
-# --- Firebase Admin credentials
+# --- Firebase Admin credentials ---
 FIREBASE_CREDENTIALS_JSON = os.getenv("FIREBASE_CREDENTIALS_JSON", "")
 
 PASSWORD_RESET_EMAIL_VIA = os.getenv("PASSWORD_RESET_EMAIL_VIA", "mica").strip().lower()
 PASSWORD_RESET_FOR_ADMINS = False
 
 
-# --- Chatbot daily message caps
+# --- Chatbot daily message caps ---
 MICA_DAILY_LIMIT = int(os.getenv("MICA_DAILY_LIMIT", "100"))
 MICA_DAILY_LIMIT_UNVERIFIED = int(os.getenv("MICA_DAILY_LIMIT_UNVERIFIED", "15"))
 MICA_DAILY_LIMIT_UNVERIFIED_TOTAL = int(os.getenv("MICA_DAILY_LIMIT_UNVERIFIED_TOTAL", "300"))
@@ -253,7 +253,7 @@ VOSK_MODEL_PATH = Path(os.getenv(
 ))
 
 
-# --- Sign-in hardening
+# --- Sign-in hardening ---
 ADMIN_TWO_FACTOR_REQUIRED = not RUNNING_TESTS
 TOTP_ISSUER = os.getenv("TOTP_ISSUER", "MICA")
 TOTP_ENCRYPTION_KEY = os.getenv("TOTP_ENCRYPTION_KEY", "")
@@ -264,13 +264,13 @@ LOGIN_IP_LOCKOUT_SECONDS = int(os.getenv("LOGIN_IP_LOCKOUT_SECONDS", "300"))
 CSP_ENFORCE = os.getenv("CSP_ENFORCE", "false").lower() == "true"
 
 
-# --- Client IP behind a proxy (see core/net.py)
+# --- Client IP behind a proxy (see core/net.py) ---
 TRUST_PROXY_IP = os.getenv("TRUST_PROXY_IP", "false").lower() == "true"
 TRUSTED_PROXY_COUNT = int(os.getenv("TRUSTED_PROXY_COUNT", "1"))
 CLIENT_IP_HEADER = os.getenv("CLIENT_IP_HEADER", "")
 
 
-# --- HTTPS and cookies (live server only)
+# --- HTTPS and cookies (live server only) ---
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
